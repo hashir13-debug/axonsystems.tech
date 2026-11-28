@@ -8,8 +8,8 @@
   });
 
   const PAYMENT_CONFIG = Object.freeze({
-    pricePKR: 299,
-    originalPricePKR: 599,
+    pricePKR: 599,
+    originalPricePKR: 1200,
     currency: 'Rs.',
     walletName: 'NayaPay',
     accountTitle: 'Muhammad Hashir',

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>AxonCV Quick Unlock — Hashir</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#07050c;color:#f0eef8;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:18px}
+  .card{background:#120e1e;border:1px solid rgba(230,48,0,.4);border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.65)}
+  .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  h1{font-size:19px;font-weight:800}
+  .tag{font-size:10px;font-weight:800;background:rgba(0,200,83,.15);color:#00c853;border:1px solid rgba(0,200,83,.3);padding:3px 9px;border-radius:99px}
+  .sub{font-size:12px;color:#8890a8;margin-bottom:18px;line-height:1.5}
+  label{display:block;font-size:10.5px;font-weight:700;color:#8890a8;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+  .row{display:flex;gap:8px;margin-bottom:12px}
+  input{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:11px;padding:13px 14px;color:#fff;font-size:16px;font-family:monospace;text-transform:uppercase;letter-spacing:1.5px;outline:none;min-width:0}
+  input:focus{border-color:#ff6633}
+  .pbtn{padding:0 14px;border-radius:11px;border:1px solid rgba(255,102,51,.4);background:rgba(230,48,0,.15);color:#ff6633;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+  .gbtn{width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#e63000,#ff6633);color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+  .gbtn:active{transform:scale(.99)}
+  .out{margin-top:16px;background:rgba(0,200,83,.08);border:1px solid rgba(0,200,83,.35);border-radius:14px;padding:18px;text-align:center;display:none}
+  .oid-lbl{font-size:11px;color:#8890a8}
+  .code{font-family:monospace;font-size:36px;font-weight:900;color:#00c853;letter-spacing:5px;margin:8px 0 12px}
+  .act-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .cbtn{padding:11px 10px;border-radius:10px;border:none;font-weight:800;font-size:12px;cursor:pointer}
+  .cbtn-code{background:rgba(255,255,255,.1);color:#fff}
+  .cbtn-wa{background:#25D366;color:#062b14}
+  .toast{margin-top:10px;font-size:11px;color:#00c853;min-height:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="hdr">
+    <h1>🔑 AxonCV Unlock</h1>
+    <span class="tag">Rs. 599 · NayaPay</span>
+  </div>
+  <p class="sub">Bookmark this private link on your phone. Paste customer's Order ID (or the whole WhatsApp message!) — it auto-extracts <strong>AXCV-XXXXXX</strong> and generates the unlock code instantly.</p>
+  <label for="oid">Customer Order ID or WhatsApp Message</label>
+  <div class="row">
+    <input id="oid" type="text" placeholder="AXCV-XXXXXX" oninput="autoGen()" onkeydown="if(event.key==='Enter')gen()">
+    <button type="button" class="pbtn" onclick="pasteAndGen()">📋 Paste</button>
+  </div>
+  <button type="button" class="gbtn" onclick="gen()">⚡ Generate Unlock Code</button>
+  <div class="out" id="out">
+    <div class="oid-lbl">UNLOCK CODE FOR <strong id="oidOut" style="color:#fff"></strong></div>
+    <div class="code" id="codeOut">------</div>
+    <div class="act-row">
+      <button type="button" class="cbtn cbtn-code" onclick="copyCodeOnly()">📋 Copy Code</button>
+      <button type="button" class="cbtn cbtn-wa" onclick="copyWaReply()">💬 Copy WA Reply</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<script>
+const _S = ['AXON','SYS','CV','2026','HASHIR'].join('_');
+function extractOrderId(raw){
+  const m = String(raw||'').toUpperCase().match(/AXCV-[A-Z0-9]{6}/);
+  return m ? m[0] : String(raw||'').trim().toUpperCase();
+}
+function computeCode(orderId){
+  const str = String(orderId||'').trim().toUpperCase() + '|' + _S;
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+  for(let i=0;i<str.length;i++){
+    const c = str.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const combined = ((h1>>>0).toString(16).padStart(8,'0') + (h2>>>0).toString(16).padStart(8,'0'));
+  let out = '';
+  for(let i=0;i<6;i++) out += alphabet[parseInt(combined.substr(i*2,2),16) % alphabet.length];
+  return out;
+}
+function autoGen(){
+  const raw = document.getElementById('oid').value;
+  if(/AXCV-[A-Z0-9]{6}/i.test(raw)) gen();
+}
+function gen(){
+  const oid = extractOrderId(document.getElementById('oid').value);
+  if(!oid){ return; }
+  document.getElementById('oid').value = oid;
+  document.getElementById('oidOut').textContent = oid;
+  document.getElementById('codeOut').textContent = computeCode(oid);
+  document.getElementById('out').style.display = 'block';
+  document.getElementById('toast').textContent = '';
+}
+async function pasteAndGen(){
+  try {
+    const txt = await navigator.clipboard.readText();
+    if(txt){ document.getElementById('oid').value = txt; gen(); }
+  } catch(e){
+    document.getElementById('oid').focus();
+  }
+}
+function copyCodeOnly(){
+  const code = document.getElementById('codeOut').textContent;
+  navigator.clipboard.writeText(code).then(()=>{ document.getElementById('toast').textContent = '✅ Code copied: ' + code; });
+}
+function copyWaReply(){
+  const oid = document.getElementById('oidOut').textContent;
+  const code = document.getElementById('codeOut').textContent;
+  const text = `Payment verified! ✅\nOrder ID: ${oid}\nYour AxonCV Unlock Code: *${code}*\n\nEnter this code in AxonCV to unlock your clean PDF, Word, TXT & Cover Letter. Thank you for choosing Axon Systems!`;
+  navigator.clipboard.writeText(text).then(()=>{ document.getElementById('toast').textContent = '✅ WhatsApp reply copied! Paste & send.'; });
+}
+</script>
+</body>
+</html>
