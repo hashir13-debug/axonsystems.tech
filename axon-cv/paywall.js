@@ -4,8 +4,20 @@
 
   // Internal private config (not exposed on window)
   const _PRIV = Object.freeze({
-    s: ['AXON','SYS','CV','2026','HASHIR'].join('_')
+    s: ['AXON','SYS','CV','2026','HASHIR'].join('_'),
+    // Hash of admin PIN (not stored in plain text)
+    ph: 'a7124617'
   });
+
+  function _hashPin(p){
+    let h = 0x811c9dc5;
+    const str = String(p || '').trim() + '|AXON_PIN';
+    for(let i = 0; i < str.length; i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
 
   const PAYMENT_CONFIG = Object.freeze({
     pricePKR: 599,
@@ -831,6 +843,105 @@
     _nativePrint();
   }
 
+  function openAdmin(){
+    injectStyles();
+    let m = document.getElementById('axAdminModal');
+    if(!m){
+      m = document.createElement('div');
+      m.id = 'axAdminModal';
+      m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(14px);z-index:2500;display:flex;align-items:center;justify-content:center;padding:16px';
+      m.innerHTML = `
+        <div class="ax-pm-card" style="max-width:420px">
+          <button class="ax-pm-close" onclick="document.getElementById('axAdminModal').style.display='none'" aria-label="Close">✕</button>
+          <div class="ax-pm-badge">🔐 Axon Systems · Admin</div>
+          <div class="ax-pm-title" style="font-size:19px">Admin Unlock Panel</div>
+          <div id="axAdmPinArea">
+            <div class="ax-pm-sub">Enter admin PIN to generate customer unlock codes.</div>
+            <div class="ax-unlock-row">
+              <input id="axAdmPinInp" class="ax-unlock-inp" type="password" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter')AxonPay._admCheck()">
+              <button type="button" class="ax-unlock-btn" onclick="AxonPay._admCheck()">Enter →</button>
+            </div>
+            <div class="ax-pm-msg" id="axAdmPinErr"></div>
+          </div>
+          <div id="axAdmGenArea" style="display:none">
+            <div class="ax-pm-sub">Paste customer's Order ID or full WhatsApp message — auto-extracts <strong>AXCV-XXXXXX</strong>.</div>
+            <div class="ax-unlock-row" style="margin-bottom:10px">
+              <input id="axAdmOidInp" class="ax-unlock-inp" type="text" placeholder="AXCV-XXXXXX" oninput="AxonPay._admGen(true)" onkeydown="if(event.key==='Enter')AxonPay._admGen()">
+              <button type="button" class="ax-copy-btn" style="padding:10px 12px;font-size:11px" onclick="AxonPay._admPaste()">📋 Paste</button>
+            </div>
+            <button type="button" class="ax-unlock-btn" style="width:100%;padding:11px" onclick="AxonPay._admGen()">⚡ Generate Unlock Code</button>
+            <div id="axAdmOut" style="display:none;margin-top:14px;background:rgba(0,200,83,.08);border:1px solid rgba(0,200,83,.35);border-radius:12px;padding:16px;text-align:center">
+              <div style="font-size:10.5px;color:#8890a8">UNLOCK CODE FOR <strong id="axAdmOidOut" style="color:#fff"></strong></div>
+              <div id="axAdmCodeOut" style="font-family:monospace;font-size:32px;font-weight:900;color:#00c853;letter-spacing:5px;margin:8px 0 12px">------</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button type="button" class="ax-copy-btn" style="padding:10px;font-size:11px" onclick="AxonPay._admCopy(false)">📋 Copy Code</button>
+                <button type="button" class="ax-wa-btn" style="margin:0;padding:10px;font-size:11px" onclick="AxonPay._admCopy(true)">💬 Copy WA Reply</button>
+              </div>
+              <div id="axAdmToast" style="font-size:11px;color:#00c853;margin-top:8px;min-height:15px;font-weight:700"></div>
+            </div>
+          </div>
+        </div>`;
+      m.addEventListener('click', e => { if(e.target === m) m.style.display = 'none'; });
+      document.body.appendChild(m);
+    }
+    m.style.display = 'flex';
+    document.getElementById('axAdmPinArea').style.display = 'block';
+    document.getElementById('axAdmGenArea').style.display = 'none';
+    document.getElementById('axAdmPinInp').value = '';
+    document.getElementById('axAdmPinErr').innerHTML = '';
+    setTimeout(() => document.getElementById('axAdmPinInp')?.focus(), 100);
+  }
+
+  let _admAuthed = false;
+  function _admCheck(){
+    const pin = document.getElementById('axAdmPinInp')?.value || '';
+    const err = document.getElementById('axAdmPinErr');
+    if(_hashPin(pin) === _PRIV.ph){
+      _admAuthed = true;
+      document.getElementById('axAdmPinArea').style.display = 'none';
+      document.getElementById('axAdmGenArea').style.display = 'block';
+      setTimeout(() => document.getElementById('axAdmOidInp')?.focus(), 80);
+    } else {
+      _admAuthed = false;
+      if(err) err.innerHTML = '<span style="color:#ff4d4d">✗ Incorrect PIN</span>';
+    }
+  }
+
+  function _admGen(auto){
+    if(!_admAuthed) return;
+    const inp = document.getElementById('axAdmOidInp');
+    const raw = String(inp?.value || '').toUpperCase();
+    const match = raw.match(/AXCV-[A-Z0-9]{6}/);
+    if(auto && !match) return;
+    const oid = match ? match[0] : raw.trim();
+    if(!oid) return;
+    inp.value = oid;
+    document.getElementById('axAdmOidOut').textContent = oid;
+    document.getElementById('axAdmCodeOut').textContent = _computeCode(oid);
+    document.getElementById('axAdmOut').style.display = 'block';
+    document.getElementById('axAdmToast').textContent = '';
+  }
+
+  async function _admPaste(){
+    if(!_admAuthed) return;
+    try {
+      const txt = await navigator.clipboard.readText();
+      if(txt){ document.getElementById('axAdmOidInp').value = txt; _admGen(false); }
+    } catch(e){ document.getElementById('axAdmOidInp')?.focus(); }
+  }
+
+  function _admCopy(fullReply){
+    if(!_admAuthed) return;
+    const oid = document.getElementById('axAdmOidOut').textContent;
+    const code = document.getElementById('axAdmCodeOut').textContent;
+    const txt = fullReply
+      ? `Payment verified! ✅\nOrder ID: ${oid}\nYour AxonCV Unlock Code: *${code}*\n\nEnter this code in AxonCV to unlock your clean PDF, Word, TXT & Cover Letter. Thank you for choosing Axon Systems!`
+      : code;
+    navigator.clipboard.writeText(txt).then(() => {
+      document.getElementById('axAdmToast').textContent = fullReply ? '✅ WhatsApp reply copied!' : '✅ Code copied: ' + code;
+    }).catch(() => {});
+  }
+
   function init(opts){
     if(opts && opts.targetSelector) _guardTargetSelector = opts.targetSelector;
     injectStyles();
@@ -854,7 +965,12 @@
     submitTid,
     verifyCode,
     safePrint,
-    ensureWatermark
+    ensureWatermark,
+    openAdmin,
+    _admCheck,
+    _admGen,
+    _admPaste,
+    _admCopy
   });
 
   try {
